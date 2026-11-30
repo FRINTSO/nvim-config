@@ -4,7 +4,8 @@
 -- under stdpath('data'), outside every repository, so a note never lands in a
 -- commit. The jj change id dates the note: line numbers drift as code is
 -- edited, and `jj file show -r <change> <path>` shows the lines it was about.
-local notes_file = vim.fn.stdpath 'data' .. '/code-notes.txt'
+-- `CODE_NOTES_FILE` points elsewhere, so a test never touches the real notes
+local notes_file = vim.env.CODE_NOTES_FILE or (vim.fn.stdpath 'data' .. '/code-notes.txt')
 
 -- a block first: `%l-%e` reads its end line, which a plain `%l` would leave
 -- behind in the text
