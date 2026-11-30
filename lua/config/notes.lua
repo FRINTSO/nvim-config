@@ -117,13 +117,17 @@ local function add_block_note()
   add_note(first, last)
 end
 
+-- the notes whose lines take in `line`
+local function notes_at(buffer, line)
+  return vim.tbl_filter(function(note)
+    return note.first <= line and line <= note.last
+  end, notes_in(buffer))
+end
+
 -- the notes over the cursor's line open if any is closed, else all close
 local function toggle_at_cursor()
   local buffer = vim.api.nvim_get_current_buf()
-  local line = vim.fn.line '.'
-  local here = vim.tbl_filter(function(note)
-    return note.first <= line and line <= note.last
-  end, notes_in(buffer))
+  local here = notes_at(buffer, vim.fn.line '.')
   if #here == 0 then
     vim.notify('No note on this line', vim.log.levels.INFO)
     return
@@ -155,6 +159,70 @@ local function toggle_all()
   end
   expanded[buffer] = open
   show(buffer)
+end
+
+-- `entry`'s line in the notes file replaced by `replacement`, or dropped
+-- when it is nil; matched by its whole text, which a note never shares
+local function rewrite_entry(entry, replacement)
+  local kept = {}
+  for _, line in ipairs(vim.fn.readfile(notes_file)) do
+    if line ~= entry then
+      table.insert(kept, line)
+    elseif replacement then
+      table.insert(kept, replacement)
+    end
+  end
+  vim.fn.writefile(kept, notes_file)
+end
+
+-- the one note at the cursor `act` is for: asked for when several cover it
+local function pick_at_cursor(prompt, act)
+  local here = notes_at(vim.api.nvim_get_current_buf(), vim.fn.line '.')
+  if #here == 0 then
+    vim.notify('No note on this line', vim.log.levels.INFO)
+    return
+  end
+  if #here == 1 then
+    act(here[1])
+    return
+  end
+  vim.ui.select(here, {
+    prompt = prompt,
+    format_item = function(note)
+      return note.text
+    end,
+  }, function(note)
+    if note then
+      act(note)
+    end
+  end)
+end
+
+local function change_note(note)
+  local stamp, message = note.text:match '^(%[[^%]]*%] )(.*)$'
+  if not stamp then
+    stamp, message = '', note.text
+  end
+  local text = vim.fn.input { prompt = 'Note: ', default = message }
+  if text == '' or text == message then
+    return
+  end
+  local replacement = note.entry:sub(1, #note.entry - #note.text) .. stamp .. text
+  rewrite_entry(note.entry, replacement)
+  local buffer = vim.api.nvim_get_current_buf()
+  local open = expanded[buffer] or {}
+  open[replacement], open[note.entry] = open[note.entry], nil
+  show_everywhere()
+  vim.notify 'Note changed'
+end
+
+local function delete_note(note)
+  if vim.fn.confirm('Delete note "' .. note.text .. '"?', '&Yes\n&No', 2) ~= 1 then
+    return
+  end
+  rewrite_entry(note.entry, nil)
+  show_everywhere()
+  vim.notify 'Note deleted'
 end
 
 local function list_notes()
@@ -189,6 +257,12 @@ vim.keymap.set('n', '<leader>na', add_line_note, { desc = '[N]ote: [a]dd at curs
 vim.keymap.set('x', '<leader>na', add_block_note, { desc = '[N]ote: [a]dd on the selected lines' })
 vim.keymap.set('n', '<leader>nn', toggle_at_cursor, { desc = '[N]ote: expand or collapse the [n]ote here' })
 vim.keymap.set('n', '<leader>nN', toggle_all, { desc = '[N]ote: expand or collapse every [N]ote in the file' })
+vim.keymap.set('n', '<leader>nc', function()
+  pick_at_cursor('Change which note?', change_note)
+end, { desc = '[N]ote: [c]hange the note here' })
+vim.keymap.set('n', '<leader>nd', function()
+  pick_at_cursor('Delete which note?', delete_note)
+end, { desc = '[N]ote: [d]elete the note here' })
 vim.keymap.set('n', '<leader>nl', list_notes, { desc = '[N]ote: [l]ist all' })
 vim.keymap.set('n', '<leader>ne', function()
   vim.cmd.edit(notes_file)
