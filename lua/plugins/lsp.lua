@@ -246,7 +246,23 @@ return {
       }
 
       if vim.fn.executable 'npm' == 1 then
-        servers.ts_ls = {}
+        servers.vtsls = {
+          settings = {
+            vtsls = {
+              tsserver = {
+                logVerbosity = 'verbose',
+                logDirectory = vim.fn.stdpath 'log' .. '/vtsls',
+                globalPlugins = {
+                  {
+                    name = 'prettify-hover',
+                    location = vim.fn.expand '~/.local/share/nvim/ts-plugins',
+                    enableForWorkspaceTypeScriptVersions = true,
+                  },
+                },
+              },
+            },
+          },
+        }
       end
 
       -- Ensure the servers and tools above are installed
@@ -271,17 +287,15 @@ return {
       require('mason-lspconfig').setup {
         ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
         automatic_installation = false,
-        handlers = {
-          function(server_name)
-            local server = servers[server_name] or {}
-            -- This handles overriding only values explicitly passed
-            -- by the server configuration above. Useful when disabling
-            -- certain features of an LSP (for example, turning off formatting for ts_ls)
-            server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            require('lspconfig')[server_name].setup(server)
-          end,
-        },
       }
+
+      -- Configure each server with capabilities and custom settings,
+      -- then enable them via the modern vim.lsp.config / vim.lsp.enable API.
+      for server_name, server in pairs(servers) do
+        server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
+        vim.lsp.config(server_name, server)
+      end
+      vim.lsp.enable(vim.tbl_keys(servers))
     end,
   },
 }

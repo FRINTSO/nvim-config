@@ -6,7 +6,29 @@ return {
     config = function()
       local lint = require 'lint'
 
+      -- Resolve the project root from the current buffer, not from nvim's cwd.
+      -- In a monorepo the buffer decides which pyproject.toml applies.
+      local function project_root()
+        return vim.fs.root(0, { 'pyproject.toml', 'setup.cfg', 'mypy.ini' })
+      end
+
+      local function venv_bin(name, fallback)
+        local root = project_root()
+        if root then
+          local candidate = root .. '/.venv/bin/' .. name
+          if vim.fn.executable(candidate) == 1 then
+            return candidate
+          end
+        end
+        return fallback
+      end
+
       local mypy_args = {
+        -- Evaluated at run time, so it follows the buffer's project.
+        '--python-executable',
+        function()
+          return venv_bin('python', vim.fn.exepath 'python3')
+        end,
         '--show-column-numbers',
         '--show-error-end',
         '--hide-error-context',
@@ -14,14 +36,11 @@ return {
         '--no-error-summary',
         '--output=json',
       }
-      local venv = os.getenv 'VIRTUAL_ENV'
-      if venv and vim.fn.executable(venv .. '/bin/python') == 1 then
-        table.insert(mypy_args, 1, '--python-executable')
-        table.insert(mypy_args, 2, venv .. '/bin/python')
-      end
 
       lint.linters.mypy = {
-        cmd = 'mypy',
+        cmd = function()
+          return venv_bin('mypy', 'mypy')
+        end,
         args = mypy_args,
         stdin = false,
         append_fname = true,
@@ -82,12 +101,14 @@ return {
         end,
       })
 
-      -- Slower linters (mypy): run on open and save
+      -- Slower linters (mypy): run on open and save.
+      -- cwd is passed per invocation because nvim-lint reads linter.cwd
+      -- without evaluating it, so a function there is passed to :cd raw.
       vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost' }, {
         group = lint_augroup,
         pattern = '*.py',
         callback = function()
-          lint.try_lint()
+          lint.try_lint(nil, { cwd = project_root() })
         end,
       })
     end,

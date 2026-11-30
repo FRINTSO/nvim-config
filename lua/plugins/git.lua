@@ -61,10 +61,48 @@ return {
 
   {
     'tpope/vim-fugitive',
+    keys = {
+      { '<leader>hB', '<cmd>Git blame<CR>', desc = 'git [B]lame file (fugitive)' },
+    },
   },
   {
     'sindrets/diffview.nvim',
     dependencies = { 'nvim-lua/plenary.nvim' },
+    cmd = { 'DiffviewOpen', 'DiffviewFileHistory', 'DiffviewClose' },
+    keys = {
+      {
+        '<leader>gr',
+        '<cmd>DiffviewFileHistory --range=origin/main..HEAD --first-parent<CR>',
+        desc = '[G]it [R]eview commits since main',
+      },
+      { '<leader>gf', '<cmd>DiffviewFileHistory %<CR>', desc = '[G]it history of this [F]ile' },
+      { '<leader>gd', '<cmd>DiffviewOpen HEAD~1<CR>', desc = '[G]it [D]iff checked-out commit' },
+      { '<leader>gq', '<cmd>DiffviewClose<CR>', desc = '[G]it [Q]uit diffview' },
+    },
+    opts = {
+      enhanced_diff_hl = true,
+      view = {
+        file_history = { layout = 'diff2_horizontal' },
+      },
+      file_panel = {
+        listing_style = 'list',
+      },
+    },
+  },
+  {
+    -- local plugin: highlight lines by the commit that last touched them
+    dir = vim.fn.stdpath 'config' .. '/local-plugins/commit-hl.nvim',
+    name = 'commit-hl.nvim',
+    cmd = { 'CommitHl', 'CommitHlPick', 'CommitHlList', 'CommitHlClear' },
+    keys = {
+      { '<leader>gc', '<cmd>CommitHl<CR>', desc = '[G]it toggle highlight of [C]ommit under cursor' },
+      { '<leader>gC', '<cmd>CommitHlPick<CR>', desc = '[G]it pick [C]ommit to highlight' },
+      { '<leader>gl', '<cmd>CommitHlList<CR>', desc = '[G]it [L]ist highlighted commits' },
+      { '<leader>gx', '<cmd>CommitHlClear<CR>', desc = '[G]it clear commit highlights' },
+    },
+    config = function()
+      require('commit_hl').setup()
+    end,
   },
   {
     'pwntester/octo.nvim',
