@@ -282,6 +282,11 @@ return {
       vim.list_extend(ensure_installed, {
         'stylua', -- Used to format Lua code
       })
+      -- Mason downloads Linux builds that do not run on Android, so on Termux
+      -- the tools come from pkg instead (setup/neovim in the desktop repo).
+      if vim.env.TERMUX_VERSION then
+        ensure_installed = {}
+      end
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
       require('mason-lspconfig').setup {

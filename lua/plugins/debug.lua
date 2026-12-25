@@ -81,10 +81,13 @@ return {
     local dap = require 'dap'
     local dapui = require 'dapui'
 
+    -- Mason's debuggers do not run on Android; on Termux use `pkg install delve`.
+    local termux = vim.env.TERMUX_VERSION ~= nil
+
     require('mason-nvim-dap').setup {
       -- Makes a best effort to setup the various debuggers with
       -- reasonable debug configurations
-      automatic_installation = true,
+      automatic_installation = not termux,
 
       -- You can provide additional configuration to the handlers,
       -- see mason-nvim-dap README for more information
@@ -92,7 +95,7 @@ return {
 
       -- You'll need to check that you have the required things installed
       -- online, please don't ask me how to install them :)
-      ensure_installed = {
+      ensure_installed = termux and {} or {
         -- Update this to ensure that you have the debuggers for the langs you want
         'delve',
       },
